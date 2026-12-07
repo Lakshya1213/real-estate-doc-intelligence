@@ -5,7 +5,7 @@ import time
 import numpy as np
 from dotenv import load_dotenv
 from groq import Groq
-from sentence_transformers import CrossEncoder, SentenceTransformer
+from sentence_transformers import SentenceTransformer
 
 from src.self_rag import build_self_rag_graph, run_self_rag
 from src.vectorstore import FaissVectorStore
@@ -13,29 +13,18 @@ from src.vectorstore import FaissVectorStore
 load_dotenv(override=True)
 
 EMBEDDING_MODEL_NAME = "BAAI/bge-small-en-v1.5"
-RERANK_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-RETRIEVAL_K = 6
-TOP_K = 3
+TOP_K = 4
 SIMILARITY_THRESHOLD = 0.68
 
 embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME, device="cpu")
-reranker = CrossEncoder(RERANK_MODEL_NAME, device="cpu")
-vector_store = FaissVectorStore("faiss_store")
+vector_store = FaissVectorStore("faiss_store", embedding_model=embedding_model)
 vector_store.load()
 
 groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 
-def retrieve_and_rerank(query: str, top_k: int = TOP_K):
-    results = vector_store.search(query, top_k=RETRIEVAL_K)
-    if not results:
-        return []
-    pairs = [[query, doc["text"]] for doc in results]
-    scores = reranker.predict(pairs, batch_size=16)
-    for doc, score in zip(results, scores):
-        doc["rerank_score"] = float(score)
-    results.sort(key=lambda x: x["rerank_score"], reverse=True)
-    return results[:top_k]
+def retrieve_chunks(query: str, top_k: int = TOP_K):
+    return vector_store.search(query, top_k=top_k)
 
 
 def semantic_similarity(text_a: str, text_b: str) -> float:
@@ -57,7 +46,7 @@ def check_recall_and_mrr(expected_answer: str, docs: list, k: int = TOP_K):
 
 def baseline_rag(query: str):
     start = time.perf_counter()
-    docs = retrieve_and_rerank(query, top_k=TOP_K)
+    docs = retrieve_chunks(query, top_k=TOP_K)
     context = "\n\n".join(
         f"Source: {d.get('source')} | Page: {d.get('page')}\n{d.get('text', '')[:500]}"
         for d in docs
@@ -95,7 +84,7 @@ evaluation_data = [
 def main():
     self_rag_graph = build_self_rag_graph(
         groq_client=groq_client,
-        retriever_fn=lambda q: retrieve_and_rerank(q, TOP_K),
+        retriever_fn=lambda q: retrieve_chunks(q, TOP_K),
         has_documents_fn=lambda: vector_store.index is not None,
     )
 

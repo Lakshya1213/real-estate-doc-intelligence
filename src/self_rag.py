@@ -98,7 +98,6 @@ def _dedupe_citations(docs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 {
                     "source": source,
                     "page": page,
-                    "rerank_score": doc.get("rerank_score"),
                     "score": doc.get("score"),
                 }
             )
@@ -386,7 +385,7 @@ User message: {state['original_question']}"""
         }
 
     # ------------------------------------------------------------------
-    # Step 3: retrieve (FAISS + Cross-Encoder Reranking)
+    # Step 3: retrieve (FAISS Vector Retrieval)
     # ------------------------------------------------------------------
     def retrieve(state: SelfRAGState) -> Dict[str, Any]:
         attempts = state.get("retrieval_attempts", 0) + 1

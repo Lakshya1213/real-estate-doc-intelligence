@@ -18,7 +18,7 @@ Upload PDFs or documents (`.pdf`, `.txt`, `.csv`, `.xlsx`, `.docx`, `.json`), in
 ### 1. Adaptive Corrective Self-RAG Q&A (`src/self_rag.py`)
 Instead of a naive single-pass retrieve-and-answer pipeline, every question runs through a **12-node LangGraph state machine**:
 - **Adaptive Routing (`decide_retrieval`)**: Distinguishes greetings/app-help (`generate_direct`) from factual or document-specific questions (`retrieve`).
-- **Two-Stage CPU Retrieval (`retrieve`)**: Fetches top-6 candidates from `faiss.IndexFlatIP` (`BAAI/bge-small-en-v1.5`) and re-scores `(query, chunk)` pairs using `cross-encoder/ms-marco-MiniLM-L-6-v2` to keep the top-3.
+- **CPU Semantic Retrieval (`retrieve`)**: Fetches the top-4 matching chunks from `faiss.IndexFlatIP` using `BAAI/bge-small-en-v1.5` cosine similarity.
 - **Retrieval Quality Gate (`is_relevant`)**: Grades each retrieved chunk individually and drops noise before generation.
 - **Strict Grounding & Revision Loop (`is_sup` ↔ `revise_answer`)**: Audits every factual claim and citation against retrieved context; rewrites unsupported claims up to `MAX_ANSWER_REVISIONS = 2`.
 - **Usefulness & Query Rewrite Loop (`is_use` → `rewrite_question`)**: Verifies the grounded answer resolves the original question; rewrites weak queries and re-retrieves up to `MAX_RETRIEVAL_ATTEMPTS = 2`.
@@ -84,7 +84,7 @@ flowchart TD
 | :--- | :--- |
 | **API & Server** | FastAPI, Uvicorn, Pydantic, Jinja2, `python-dotenv` |
 | **Agent Orchestration** | LangGraph (`StateGraph`) |
-| **Embeddings & Reranking** | `sentence-transformers` (`BAAI/bge-small-en-v1.5`, `cross-encoder/ms-marco-MiniLM-L-6-v2`), PyTorch (CPU) |
+| **Embeddings** | `sentence-transformers` (`BAAI/bge-small-en-v1.5`), PyTorch (CPU) |
 | **Vector Store** | FAISS (`faiss-cpu`, `IndexFlatIP` cosine similarity) + `pickle` metadata |
 | **Document Parsing** | PyMuPDF (`fitz`), LangChain Loaders (`pypdf`, `docx2txt`, CSV, Excel, JSON), `RecursiveCharacterTextSplitter` |
 | **LLMs** | Groq (`openai/gpt-oss-120b`) for Self-RAG; Gemini (`gemini-4-carbon` + automatic fallback chain) for Document Tools |
@@ -142,7 +142,7 @@ GEMINI_MODEL=gemini-4-carbon
 uvicorn main:app
 ```
 Open **`http://127.0.0.1:8000`** in your browser.
-*(On first startup, `BAAI/bge-small-en-v1.5` and `cross-encoder/ms-marco-MiniLM-L-6-v2` download automatically to your local Hugging Face cache.)*
+*(On first startup, `BAAI/bge-small-en-v1.5` downloads automatically to your local Hugging Face cache.)*
 
 ---
 
@@ -165,7 +165,7 @@ Open **`http://127.0.0.1:8000`** in your browser.
 ## Observability & Evaluation
 
 - **Per-Query JSONL Logs (`logs/self_rag_logs.jsonl`)**: Every Self-RAG execution appends `original_question`, `rewritten_questions`, `need_retrieval`, `relevance_scores`, `is_supported`, `is_useful`, `retrieval_attempts`, `revision_attempts`, `abstained`, `used_web_scraping`, `verified_citations`, `trace`, `latency_ms`, and `token_usage`.
-- **Benchmarking (`evaluate_self_rag.py`)**: After uploading documents matching your test Q&A set in `evaluation_data`, compare Baseline Linear RAG vs. Adaptive Corrective Self-RAG on `Recall@3`, `MRR@3`, `Answer Correctness`, `Faithfulness Rate`, `Abstention Rate`, latency, and token usage:
+- **Benchmarking (`evaluate_self_rag.py`)**: After uploading documents matching your test Q&A set in `evaluation_data`, compare Baseline Linear RAG vs. Adaptive Corrective Self-RAG on `Recall@4`, `MRR@4`, `Answer Correctness`, `Faithfulness Rate`, `Abstention Rate`, latency, and token usage:
   ```powershell
   python evaluate_self_rag.py
   ```

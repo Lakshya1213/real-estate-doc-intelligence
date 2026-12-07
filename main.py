@@ -11,7 +11,6 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from groq import Groq
-from sentence_transformers import CrossEncoder
 
 # ENV & APP SETUP
 load_dotenv(override=True)
@@ -73,13 +72,9 @@ app = FastAPI(lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
-# MODELS
+# MODELS & RETRIEVAL CONFIG
 
-RERANK_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-reranker = CrossEncoder(RERANK_MODEL_NAME, device="cpu")
-
-RETRIEVAL_K = 6
-RERANK_TOP_K = 3
+RETRIEVAL_K = 4
 
 groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
@@ -265,35 +260,17 @@ class QueryRequest(BaseModel):
     selected_file: Optional[str] = None
 
 
-# RETRIEVE + RERANK
+# RETRIEVE
 
-def retrieve_and_rerank(query: str, top_k: int = RERANK_TOP_K):
-
+def retrieve_chunks(query: str, top_k: int = RETRIEVAL_K):
     if not vector_store.index:
         return []
-
-    results = vector_store.search(query, top_k=RETRIEVAL_K)
-    if not results:
-        return []
-
-    pairs = [[query, doc["text"]] for doc in results]
-    scores = reranker.predict(pairs, batch_size=16)
-
-    for doc, score in zip(results, scores):
-        doc["rerank_score"] = float(score)
-
-    results = sorted(
-        results,
-        key=lambda x: x["rerank_score"],
-        reverse=True
-    )
-
-    return results[:top_k]
+    return vector_store.search(query, top_k=top_k)
 
 
 self_rag_graph = build_self_rag_graph(
     groq_client=groq_client,
-    retriever_fn=lambda q: retrieve_and_rerank(q, RERANK_TOP_K),
+    retriever_fn=lambda q: retrieve_chunks(q, RETRIEVAL_K),
     has_documents_fn=lambda: vector_store.index is not None,
 )
 
