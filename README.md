@@ -1,390 +1,171 @@
+# DocMind AI — Adaptive Corrective Self-RAG & Document Intelligence Studio
 
-##  RAG-Based Multi-Document Question Answering System
+[![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-Agentic%20RAG-6366F1)](https://www.langchain.com/langgraph)
+[![FAISS](https://img.shields.io/badge/FAISS-CPU%20Vector%20Search-0EA5E9)](https://github.com/facebookresearch/faiss)
+[![Groq](https://img.shields.io/badge/Groq-openai%2Fgpt--oss--120b-F97316)](https://groq.com/)
+[![Gemini](https://img.shields.io/badge/Gemini-4%20Carbon%20%2B%20Fallback-8B5CF6)](https://ai.google.dev/)
 
-A production-style Retrieval-Augmented Generation (RAG) system that allows users to upload multiple PDFs and ask questions grounded strictly in the uploaded documents.
+**DocMind AI** is a full-stack **Agentic Document Intelligence & Student Study Studio** that combines **Adaptive RAG**, **Corrective RAG**, **Self-RAG**, **Live Web Scraping Fallback**, and **Automated PDF Generation** into a unified, CPU-only web application.
 
-The system uses:
-
-FAISS for vector retrieval
-
-BGE embeddings for semantic search
-
-Cross-Encoder for reranking
-
-Groq LLM (Llama 3.1) for final answer generation
-
-## System Overview
-
-This system enables:
-
-Uploading multiple PDF documents
-
-Automatic chunking and embedding
-
-Persistent vector indexing
-
-Semantic retrieval + reranking
-
-Grounded answer generation
-
-# 🏗️ Architecture
-
-## 🔎 Query Processing Pipeline
-
-User Query
-↓
-Vector Search (FAISS – Top 15–20 Retrieval)
-↓
-Cross-Encoder Rerank
-↓
-Top-K Context Selection
-↓
-LLM (Groq – Llama 3.1)
-↓
-Final Answer
-
-
-### Explanation
-
-- **User Query** – User submits a natural language question.
-- **Vector Search (FAISS)** – Retrieves the **top 15–20 relevant chunks** using semantic similarity.
-- **Cross-Encoder Rerank** – Improves ranking quality by scoring query–document pairs.
-- **Top-K Context Selection** – Selects the **most relevant chunks** for the LLM.
-- **LLM (Groq – Llama 3.1)** – Generates the grounded response using retrieved context.
-- **Final Answer** – The answer is returned to the user.
+Upload PDFs or documents (`.pdf`, `.txt`, `.csv`, `.xlsx`, `.docx`, `.json`), inspect them inline, ask grounded questions with verified page citations, or generate downloadable **Chapter-Wise Summaries**, **Smart Study Notes & Flashcards**, and **Practice MCQ Quizzes**.
 
 ---
 
-# 📄 Document Upload Pipeline
+## Core Capabilities
 
-Upload PDF
-↓
-Document Loader
-↓
-Chunking (Size = 1000, Overlap = 200)
-↓
-Embedding Generation (BGE-base)
-↓
-Store in FAISS Vector Index
+### 1. Adaptive Corrective Self-RAG Q&A (`src/self_rag.py`)
+Instead of a naive single-pass retrieve-and-answer pipeline, every question runs through a **12-node LangGraph state machine**:
+- **Adaptive Routing (`decide_retrieval`)**: Distinguishes greetings/app-help (`generate_direct`) from factual or document-specific questions (`retrieve`).
+- **Two-Stage CPU Retrieval (`retrieve`)**: Fetches top-6 candidates from `faiss.IndexFlatIP` (`BAAI/bge-small-en-v1.5`) and re-scores `(query, chunk)` pairs using `cross-encoder/ms-marco-MiniLM-L-6-v2` to keep the top-3.
+- **Retrieval Quality Gate (`is_relevant`)**: Grades each retrieved chunk individually and drops noise before generation.
+- **Strict Grounding & Revision Loop (`is_sup` ↔ `revise_answer`)**: Audits every factual claim and citation against retrieved context; rewrites unsupported claims up to `MAX_ANSWER_REVISIONS = 2`.
+- **Usefulness & Query Rewrite Loop (`is_use` → `rewrite_question`)**: Verifies the grounded answer resolves the original question; rewrites weak queries and re-retrieves up to `MAX_RETRIEVAL_ATTEMPTS = 2`.
+- **Web Scraping Fallback (`no_answer_found` → `web_scraping`)**: When uploaded documents lack the answer after retries, searches DuckDuckGo HTML/Lite and Wikipedia (`requests` + `BeautifulSoup`) and clearly discloses that web scraping was used alongside source URLs.
 
+### 2. Document Automation Studio (`src/docmind_tools.py`)
+Powered by **Gemini** (`gemini-4-carbon` primary → `gemini-2.5-flash` / `gemini-3.8-flash` / `gemini-3.5-flash-lite` → `groq/openai/gpt-oss-120b` fallback) with **ReportLab** PDF export:
+- **Chapter-Wise PDF Summarizer**: Executive overview, section-wise summaries, key concepts, takeaways, copy-to-clipboard, and downloadable PDF.
+- **Smart Study Notes & Active Recall**: Topic-wise bullet notes, **3D flip flashcards** for definitions, highlighted formula blocks, revealable revision question hints, and downloadable PDF.
+- **Practice Quiz Arena**: Generates 5–50 MCQs (`easy` / `medium` / `hard`) with live score tracking, progress bar, instant answer explanations, and a 2-part downloadable Quiz + Answer Key PDF.
+- **Chat-Triggered Automation**: Typing *"Summarize this PDF"*, *"Make short notes"*, or *"Generate 20 questions"* in chat runs the corresponding tool and renders an inline **Download PDF** button.
 
-### Explanation
-
-- **Upload PDF** – User uploads a document.
-- **Document Loader** – Extracts text from the PDF.
-- **Chunking** – Splits the document into smaller chunks for better retrieval.
-  - Chunk Size: **1000**
-  - Overlap: **200**
-- **Embedding Generation** – Each chunk is converted into a vector using **BGE-base embeddings**.
-- **FAISS Storage** – Embeddings are stored in the **FAISS vector database** for fast similarity search.
-  
-
-
-# 1️ Why BGE Embeddings?
-
-Model: BAAI/bge-small-en-v1.5 (Small due to decrease the latency)
-
-Strong semantic performance
-
-Better retrieval quality than MiniLM
-
-Good tradeoff between accuracy and latency
-
-## 2 Why Cross-Encoder Reranking? (To increase top 1 and top 3 retreival Quality)
-
-Model: cross-encoder/ms-marco-MiniLM-L-6-v2 
-
-Vector similarity alone is not enough.
-
-Cross-Encoder:
-
-Reads query + document together
-
-Provides deeper semantic ranking
-
-Improves top-1 accuracy significantly
-
-## 3 Why FAISS? (To Store vectors)
-
-Fast vector similarity search
-
-Persistent storage
-
-Efficient for medium-scale datasets
-
-Current index: IndexFlatIP (Done using cosine Similarity)
-
-## Why Chunk Size 1000 & Overlap 200? (On this pair we getting good result)
-
-1000 characters gives sufficient context
-
-200 overlap preserves context continuity
-
-Prevents answer fragmentation
-
-##  Embedding Generation Time (PDF Upload Stage)
-
-Previous Time: 4.13 sec
-
-Current Time: 1.23 sec
-
-Optimization Applied:
-
-Enabled GPU acceleration for embedding generation.
-
-Implemented batch processing while encoding document chunks.
-
-Result:
-These optimizations reduced the embedding generation time from 4.13 seconds to 1.23 seconds, improving the PDF ingestion pipeline performance by approximately 70%.
-
-
-# ⚡ Latency Optimization
-
-We optimized the RAG pipeline to significantly reduce query latency using multiple strategies.
+### 3. Ephemeral Per-Session Workspace & Interactive Study UI
+- **Clean Session Lifecycle**: FastAPI `lifespan` clears `data/`, `faiss_store/`, and `generated_pdfs/` on both server startup and shutdown so every session starts fresh without stale files.
+- **Student Study Workspace**:
+  - Synchronized active PDF selector across all tools + live PDF reader preview (`<iframe>`).
+  - Document library showing file count, page count, size, and `FAISS Indexed (N chunks)` badges.
+  - Built-in **25-minute Pomodoro Focus Timer**.
+  - Threaded **AI Study Buddy** chat with vertical thread connectors, route badges, verified citations, and progressive typing reveal.
 
 ---
 
-# 1️⃣ Initial Latency (Before Optimization)
+## LangGraph Architecture
 
-| Component | Latency |
-|-----------|--------|
-| Embedding | 757.57 ms |
-| Retrieval | 63.77 ms |
-| Reranking | 261.19 ms |
-| Generation | 1356.86 ms |
-| **Total Latency** | **2439.44 ms (~2.4 sec)** |
+```mermaid
+flowchart TD
+    __start__([__start__]) --> decide_retrieval
+    decide_retrieval -.-> generate_direct
+    decide_retrieval -.-> retrieve
+    generate_direct --> __end__([__end__])
 
----
+    retrieve --> is_relevant
+    is_relevant -.-> generate_from_context
+    is_relevant -.-> rewrite_question
+    is_relevant -.-> no_answer_found
 
-# 🚀 Optimizations Applied
+    generate_from_context --> is_sup
+    is_sup -. accept_answer .-> is_use
+    is_sup -.-> revise_answer
+    is_sup -.-> no_answer_found
+    revise_answer --> is_sup
 
-## 2️⃣ Embedding Optimization
+    is_use -. END .-> __end__
+    is_use -.-> rewrite_question
+    is_use -.-> no_answer_found
+    rewrite_question --> retrieve
 
-**Techniques Used**
+    no_answer_found -. END .-> __end__
+    no_answer_found -.-> web_scraping
+    web_scraping --> __end__
+```
 
-- Enabled **GPU acceleration** for embedding computation  
-- Implemented **batch processing** for encoding document chunks  
-
-**Result**
-
-Embedding latency was significantly reduced.
-
-| Component | Latency |
-|-----------|--------|
-| Embedding | 42.92 ms |
-| Retrieval | 29.23 ms |
-| Reranking | 154.08 ms |
-| Generation | 722.72 ms |
-| **Total Latency** | **948.99 ms (~0.95 sec)** |
-
-✅ **Latency reduced from 2.4s → 0.95s (~61% improvement)**
-
----
-
-# ⚡ Smart Cache Strategy
-
-We implemented a **semantic cache system** to avoid recomputing responses for similar queries.
-
-## How It Works
-
-1. Every user query is converted into an **embedding vector**
-2. The system compares it with **previous query embeddings**
-3. **Semantic similarity** is calculated
-4. If **similarity ≥ 90%**, the system returns the **cached answer**
-
-This avoids running the full **RAG pipeline** again.
+> Regenerate the standalone HTML/Mermaid/PNG graph anytime with:
+> ```powershell
+> python visualize_graph.py
+> ```
 
 ---
 
-## Benefits
+## Tech Stack
 
-- Handles **spelling mistakes**
-- Handles **rephrased questions**
-- Handles **similar intent queries**
-- Avoids unnecessary:
-  - Retrieval
-  - Reranking
-  - Generation
-
----
-
-# 3️⃣ Cached Query Latency
-
-If a similar query is found in cache:
-
-| Component | Latency |
-|-----------|--------|
-| Embedding | 31.06 ms |
-| Retrieval | 0 ms |
-| Reranking | 0 ms |
-| Generation | 0 ms |
-| **Total Latency** | **31.49 ms** |
-
-✅ **Latency reduced from 2.4s → 31 ms (~98.7% improvement)**
+| Layer | Technology |
+| :--- | :--- |
+| **API & Server** | FastAPI, Uvicorn, Pydantic, Jinja2, `python-dotenv` |
+| **Agent Orchestration** | LangGraph (`StateGraph`) |
+| **Embeddings & Reranking** | `sentence-transformers` (`BAAI/bge-small-en-v1.5`, `cross-encoder/ms-marco-MiniLM-L-6-v2`), PyTorch (CPU) |
+| **Vector Store** | FAISS (`faiss-cpu`, `IndexFlatIP` cosine similarity) + `pickle` metadata |
+| **Document Parsing** | PyMuPDF (`fitz`), LangChain Loaders (`pypdf`, `docx2txt`, CSV, Excel, JSON), `RecursiveCharacterTextSplitter` |
+| **LLMs** | Groq (`openai/gpt-oss-120b`) for Self-RAG; Gemini (`gemini-4-carbon` + automatic fallback chain) for Document Tools |
+| **PDF Generation** | ReportLab (`SimpleDocTemplate`, `Table`, styled `Paragraph`s) |
+| **Web Fallback** | `requests` + `BeautifulSoup` (`beautifulsoup4`) |
+| **Frontend** | HTML5, CSS3 (3D flashcards & threaded chat UI), Vanilla JavaScript |
 
 ---
 
-# 📊 Final Performance Comparison
+## Project Structure
 
-| Stage | Total Latency |
-|------|---------------|
-| Initial System | 2439 ms |
-| After Optimization | 948 ms |
-| With Semantic Cache | 31 ms |
-
----
-
-# 🧠 Additional Feature
-
-## Semantic Search
-
-Implemented **semantic similarity matching** for user queries.
-
-The system can detect:
-
-- Spelling mistakes
-- Paraphrased questions
-- Similar intent queries
-
-If **similarity ≥ 0.90**, the cached response is returned instantly.
+```text
+real-estate-doc-intelligence/
+├── app/
+│   ├── static/
+│   │   ├── script_v1.js         # UI state, PDF tools, interactive quiz, threaded chat
+│   │   └── style.css            # Midnight violet theme, 3D flashcards, thread rails
+│   └── templates/
+│       └── index.html           # Multi-panel Study Studio dashboard
+├── src/
+│   ├── data_loaders.py          # Multi-format file loader & 50 MB size validation
+│   ├── embeddings.py            # CPU-only chunking (1000/400) & BGE batch embedding
+│   ├── vectorstore.py           # Persistent FAISS IndexFlatIP & metadata store
+│   ├── self_rag.py              # 12-node Adaptive Corrective Self-RAG + web scraping + logging
+│   └── docmind_tools.py         # Gemini Summarizer, Notes, Quiz tools & ReportLab PDF export
+├── main.py                      # FastAPI server, ephemeral lifespan, REST routes
+├── visualize_graph.py           # Exports self_rag_graph.html / .mmd / .png
+├── evaluate_self_rag.py         # Compares Baseline Linear RAG vs. Self-RAG
+└── requirements.txt             # Python dependencies
+```
 
 ---
 
-# ✅ Result
+## Quick Start
 
-A **faster and more efficient RAG system** using:
+### 1. Clone & Install Dependencies
+```powershell
+git clone https://github.com/Lakshya1213/real-estate-doc-intelligence.git
+cd real-estate-doc-intelligence
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
 
-- GPU-based embeddings
-- Batch encoding
-- Semantic search
-- Intelligent caching
+### 2. Configure Environment Variables
+Create a `.env` file in the project root:
+```env
+GROQ_API_KEY=your_groq_api_key_here
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-4-carbon
+```
 
-This significantly reduces **query latency and computation cost** while improving the **overall user experience**.
-
-# 📊 RAG Evaluation Metrics
-
-To evaluate the performance of the retrieval system, we conducted experiments on **20 sample queries** and measured multiple metrics including **Top-K Accuracy, Recall@K, MRR, and Query Latency**.
-
----
-
-# 🔎 Retrieval Accuracy
-
-| Metric | Value |
-|------|------|
-| **Top-1 Accuracy** | 75% |
-| **Top-3 Accuracy** | 80% |
-
-**Explanation**
-
-- **Top-1 Accuracy** → The correct chunk appears as the **first retrieved result**.
-- **Top-3 Accuracy** → The correct chunk appears **within the top 3 retrieved results**.
+### 3. Run the Application
+```powershell
+uvicorn main:app
+```
+Open **`http://127.0.0.1:8000`** in your browser.
+*(On first startup, `BAAI/bge-small-en-v1.5` and `cross-encoder/ms-marco-MiniLM-L-6-v2` download automatically to your local Hugging Face cache.)*
 
 ---
 
-# 📈 Recall Metrics
+## API Reference
 
-| Metric | Value |
-|------|------|
-| **Recall@1** | 80% |
-| **Recall@3** | 95% |
-
-**Explanation**
-
-- **Recall@1** → 80% of queries retrieved the correct chunk in the **top 1 result**.
-- **Recall@3** → 95% of queries retrieved the correct chunk within the **top 3 results**.
-
-This shows the retriever is able to capture **most relevant chunks within the first few results**.
-
----
-
-# 🎯 Mean Reciprocal Rank (MRR)
-
-| Metric | Value |
-|------|------|
-| **MRR@3** | **0.867** |
-
-**Explanation**
-
-MRR measures how early the **correct document appears in the ranking**.
-
-Higher MRR indicates that the system is retrieving **relevant documents at higher ranks**.
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Serves the DocMind AI Study Studio web interface |
+| `GET` | `/documents` | Lists current session files, page counts, sizes, and FAISS chunk counts |
+| `POST` | `/upload` | Uploads, chunks, embeds, and indexes a document into FAISS |
+| `POST` | `/search` | Runs Self-RAG Q&A (or triggers Summary/Notes/Quiz PDF tools from chat intent) |
+| `POST` | `/tools/summarize` | Generates a structured chapter-wise summary JSON + downloadable PDF |
+| `POST` | `/tools/notes` | Generates topic notes, definitions, formulas, and revision questions PDF |
+| `POST` | `/tools/quiz` | Generates 1–50 MCQs (`easy`/`medium`/`hard`) + Answer Key PDF |
+| `GET` | `/files/{filename}` | Streams an uploaded document for inline PDF preview |
+| `GET` | `/download/{filename}` | Downloads a generated Summary, Notes, or Quiz PDF |
 
 ---
 
-# ⏱️ Latency Metrics
+## Observability & Evaluation
 
-| Metric | Value |
-|------|------|
-| **Average Query Latency** | 0.1404 sec |
-| **P95 Latency** | 0.1837 sec |
-
-**Explanation**
-
-- **Average Latency** → Average response time per query.
-- **P95 Latency** → 95% of queries complete within **0.1837 seconds**, showing stable system performance.
-
----
-
-# ✅ Summary
-
-- High **Recall@3 (95%)** indicates strong retrieval capability.
-- **MRR = 0.867** shows relevant documents are ranked very early.
-- **Low latency (~0.14 sec)** ensures fast query responses.
-
-Overall, the system demonstrates **efficient retrieval with strong ranking quality and low latency**, making it suitable for real-time RAG applications.
-
-
-
-
-## 📈 System Behavior as PDFs Grow
-
-As the document size increases, several system components scale accordingly:
-
-- **Chunk Count Increases Linearly**  
-  Larger PDFs generate more text chunks during preprocessing.
-
-- **Embedding Time Increases**  
-  More chunks require additional embedding computations.
-
-- **FAISS Index Size Grows**  
-  Each chunk embedding is stored in the FAISS vector index.
-
-- **Retrieval Latency May Increase**  
-  A larger vector index can slightly increase search time depending on the index type.
-
----
-
-## ⚠️ Potential Production Bottlenecks
-
-As the system scales to larger datasets or higher traffic, the following components may become bottlenecks:
-
-- **Cross-Encoder Reranking**  
-  Cross-encoder models are computationally expensive and may increase **GPU utilization** significantly.
-
-- **FAISS Exact Search at Very Large Scale**  
-  Exact similarity search can become slower as the vector database grows to millions of embeddings.
-
-- **GPU Memory Exhaustion**  
-  Large batch sizes, multiple models, or concurrent requests may exhaust available GPU memory.
-
-- **Document Upload Embedding Latency**  
-  Uploading very large PDFs can increase preprocessing and embedding time.
-
----
-
-## 🧠 Strict Grounding Prompt
-
-To reduce hallucinations, the system uses a **strict grounding prompt strategy**.
-
-The model is instructed to:
-
-- Generate answers **only from the retrieved context**
-- **Avoid adding external knowledge**
-- Respond with **"I don't know based on the provided context"** if the answer is not present
-
-This ensures:
-
-- Higher **factual accuracy**
-- Lower **hallucination rate**
-- Better **trustworthiness of generated responses**
-Strict grounding prompt to prevent hallucinations
+- **Per-Query JSONL Logs (`logs/self_rag_logs.jsonl`)**: Every Self-RAG execution appends `original_question`, `rewritten_questions`, `need_retrieval`, `relevance_scores`, `is_supported`, `is_useful`, `retrieval_attempts`, `revision_attempts`, `abstained`, `used_web_scraping`, `verified_citations`, `trace`, `latency_ms`, and `token_usage`.
+- **Benchmarking (`evaluate_self_rag.py`)**: After uploading documents matching your test Q&A set in `evaluation_data`, compare Baseline Linear RAG vs. Adaptive Corrective Self-RAG on `Recall@3`, `MRR@3`, `Answer Correctness`, `Faithfulness Rate`, `Abstention Rate`, latency, and token usage:
+  ```powershell
+  python evaluate_self_rag.py
+  ```
