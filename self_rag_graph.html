@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Adaptive Corrective Self-RAG Graph</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      margin-bottom: 8px;
+      font-size: 24px;
+    }
+    p {
+      color: #94a3b8;
+      margin-bottom: 24px;
+    }
+    .graph-card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+      max-width: 95vw;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <h1>Adaptive Corrective Self-RAG Graph</h1>
+  <p>Generated directly from <code>src/self_rag.py</code></p>
+  <div class="graph-card">
+    <pre class="mermaid">
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	decide_retrieval(decide_retrieval)
+	generate_direct(generate_direct)
+	retrieve(retrieve)
+	is_relevant(is_relevant)
+	generate_from_context(generate_from_context)
+	is_sup(is_sup)
+	revise_answer(revise_answer)
+	is_use(is_use)
+	rewrite_question(rewrite_question)
+	no_answer_found(no_answer_found)
+	web_scraping(web_scraping)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> decide_retrieval;
+	decide_retrieval -.-> generate_direct;
+	decide_retrieval -.-> retrieve;
+	generate_from_context --> is_sup;
+	is_relevant -.-> generate_from_context;
+	is_relevant -.-> no_answer_found;
+	is_relevant -.-> rewrite_question;
+	is_sup -. &nbsp;accept_answer&nbsp; .-> is_use;
+	is_sup -.-> no_answer_found;
+	is_sup -.-> revise_answer;
+	is_use -. &nbsp;END&nbsp; .-> __end__;
+	is_use -.-> no_answer_found;
+	is_use -.-> rewrite_question;
+	no_answer_found -. &nbsp;END&nbsp; .-> __end__;
+	no_answer_found -.-> web_scraping;
+	retrieve --> is_relevant;
+	revise_answer --> is_sup;
+	rewrite_question --> retrieve;
+	generate_direct --> __end__;
+	web_scraping --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+
+    </pre>
+  </div>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true });
+  </script>
+</body>
+</html>

@@ -3,30 +3,21 @@ import faiss
 import pickle
 import numpy as np
 from sentence_transformers import SentenceTransformer
-import torch
-
-
-## Checks GPU 
-if torch.cuda.is_available():
-    device = "cuda"
-else:
-    device = "cpu"
-
-embedding_model = SentenceTransformer(
-    "BAAI/bge-small-en-v1.5",
-    device=device
-)
-
-print(f"[INFO] Query embedding model loaded on {device}")
 
 
 class FaissVectorStore:
-    def __init__(self, persist_dir: str = "faiss_store"):
+    """Persistent CPU-based FAISS vector store with metadata tracking."""
+
+    def __init__(self, persist_dir: str = "faiss_store", embedding_model=None):
         self.persist_dir = persist_dir
         os.makedirs(self.persist_dir, exist_ok=True)
 
         self.index = None
         self.metadata = []
+        self.embedding_model = embedding_model or SentenceTransformer(
+            "BAAI/bge-small-en-v1.5",
+            device="cpu"
+        )
 
         self.index_path = os.path.join(self.persist_dir, "faiss.index")
         self.meta_path = os.path.join(self.persist_dir, "metadata.pkl")
@@ -80,13 +71,12 @@ class FaissVectorStore:
             self.load()
 
         # Encode query (same model as document embedding)
-        query_embedding = embedding_model.encode(
-        [query_text],
-         batch_size=32,
-
-        convert_to_numpy=True,
-        normalize_embeddings=True
-    ).astype("float32")
+        query_embedding = self.embedding_model.encode(
+            [query_text],
+            batch_size=32,
+            convert_to_numpy=True,
+            normalize_embeddings=True
+        ).astype("float32")
 
         distances, indices = self.index.search(query_embedding, top_k)
 

@@ -2,34 +2,24 @@ from typing import List, Any
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sentence_transformers import SentenceTransformer
 import numpy as np
-import torch
 import time
 
 
 class EmbeddingPipeline:
+    """CPU-only document chunking and embedding pipeline."""
+
     def __init__(
         self,
         model_name: str = "BAAI/bge-small-en-v1.5",
         chunk_size: int = 1000,
         chunk_overlap: int = 400,
-        use_gpu: bool = True
     ):
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
-
-        # Decide device
-        if use_gpu and torch.cuda.is_available():
-            device = "cuda"
-        else:
-            device = "cpu"
-        self.device = device
-
-        # Load model
+        self.device = "cpu"
         self.model = SentenceTransformer(model_name, device=self.device)
         print(f"[INFO] Loaded embedding model: {model_name} on {self.device}")
 
-    
-    # Chunk Documents
     def chunk_documents(self, documents: List[Any]) -> List[Any]:
         splitter = RecursiveCharacterTextSplitter(
             chunk_size=self.chunk_size,
@@ -37,10 +27,7 @@ class EmbeddingPipeline:
             length_function=len,
             separators=["\n\n", "\n", " ", ""]
         )
-
-        chunks = splitter.split_documents(documents)
-        # print(f"[INFO] Split {len(documents)} docs → {len(chunks)} chunks.")
-        return chunks
+        return splitter.split_documents(documents)
 
     # -------------------------------
     # Generate Embeddings + Timing

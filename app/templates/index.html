@@ -2,33 +2,239 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Real Estate Intelligence</title>
-    <link rel="stylesheet" href="../static/style.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DocMind AI — Smart Student Study Studio</title>
+    <link rel="stylesheet" href="/static/style.css?v=8" />
   </head>
   <body>
-    <div class="container">
-      <div class="hero">
-        <h1>Real Estate Intelligence</h1>
-        <p>Enterprise-grade AI document retrieval system</p>
-      </div>
+    <div class="app-shell">
+      <!-- Left Sidebar -->
+      <aside class="sidebar">
+        <div>
+          <div class="brand">
+            <div class="brand-icon">D</div>
+            <div>
+              <div class="brand-title">DocMind AI</div>
+              <div class="brand-sub">Student Study Studio</div>
+            </div>
+          </div>
 
-      <div class="card">
-        <h2>Upload Document</h2>
-        <input type="file" id="pdfFile" multiple />
-        <div id="fileList" style="margin-top: 10px; color: white"></div>
+          <nav class="nav-menu">
+            <button class="nav-btn active" data-section="dashboard" onclick="switchSection('dashboard', this)">
+              <span>🏠</span> Study Hub &amp; Preview
+            </button>
+            <button class="nav-btn" data-section="summarizer" onclick="switchSection('summarizer', this)">
+              <span>📘</span> Chapter Summarizer
+            </button>
+            <button class="nav-btn" data-section="notes" onclick="switchSection('notes', this)">
+              <span>📝</span> Smart Notes &amp; Cards
+            </button>
+            <button class="nav-btn" data-section="quiz" onclick="switchSection('quiz', this)">
+              <span>🎯</span> Practice Quiz Arena
+            </button>
+          </nav>
 
-        <button onclick="uploaddocument()" class="primary-btn">
-          Do Emebbings
-        </button>
-        <p id="uploadStatus"></p>
-      </div>
+          <!-- Focus Pomodoro Timer -->
+          <div class="pomodoro-card">
+            <div class="pomodoro-head">
+              <span>⏱ Focus Timer</span>
+              <span id="pomoMode" class="pomo-mode">25m Study</span>
+            </div>
+            <div id="pomoDisplay" class="pomo-time">25:00</div>
+            <div class="pomo-actions">
+              <button onclick="togglePomodoro()" id="pomoToggleBtn" class="pomo-btn">Start</button>
+              <button onclick="resetPomodoro()" class="pomo-btn secondary">Reset</button>
+            </div>
+          </div>
+        </div>
 
-      <div class="card">
-        <h2>Conversation</h2>
+        <div class="sidebar-footer">
+          <div class="stat-pill">
+            <span>Tools AI</span>
+            <strong>Gemini + Fallback</strong>
+          </div>
+          <div class="stat-pill">
+            <span>Study Chat</span>
+            <strong>Self-RAG + Web</strong>
+          </div>
+          <div id="sidebarSummary" class="sidebar-stats">
+            Files: 0 · Indexed: 0 · Chunks: 0
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Workspace -->
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <h1 id="sectionTitle">Study Hub &amp; Document Library</h1>
+            <p class="topbar-sub">Upload notes or textbooks, revise with flashcards &amp; quizzes, and export clean PDFs</p>
+          </div>
+          <div class="active-doc-picker">
+            <label for="globalDocSelect">Active PDF</label>
+            <select id="globalDocSelect" onchange="onGlobalDocChange(this.value)">
+              <option value="">No document uploaded</option>
+            </select>
+          </div>
+        </header>
+
+        <!-- Section 1: Study Hub / Dashboard -->
+        <section id="section-dashboard" class="panel-section active">
+          <div class="quick-actions">
+            <div class="qa-card" onclick="document.getElementById('pdfFile').click()">
+              <div class="qa-icon">📤</div>
+              <div>
+                <div class="qa-title">Upload Material</div>
+                <div class="qa-sub">PDF, DOCX, TXT, CSV</div>
+              </div>
+            </div>
+            <div class="qa-card" onclick="switchSection('summarizer', document.querySelector('[data-section=summarizer]'))">
+              <div class="qa-icon">📘</div>
+              <div>
+                <div class="qa-title">Summarize</div>
+                <div class="qa-sub">Chapter-wise PDF</div>
+              </div>
+            </div>
+            <div class="qa-card" onclick="switchSection('notes', document.querySelector('[data-section=notes]'))">
+              <div class="qa-icon">📝</div>
+              <div>
+                <div class="qa-title">Study Notes</div>
+                <div class="qa-sub">Formulas &amp; flashcards</div>
+              </div>
+            </div>
+            <div class="qa-card" onclick="switchSection('quiz', document.querySelector('[data-section=quiz]'))">
+              <div class="qa-icon">🎯</div>
+              <div>
+                <div class="qa-title">Practice Quiz</div>
+                <div class="qa-sub">Interactive MCQs</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card upload-card">
+            <div class="card-header-row">
+              <h2>Upload &amp; Index Study Material</h2>
+              <span class="tag">Temporary Session · Max 50 MB</span>
+            </div>
+            <div class="upload-controls">
+              <input type="file" id="pdfFile" multiple />
+              <button onclick="uploaddocument()" id="btnUpload" class="primary-btn">Upload &amp; Index</button>
+            </div>
+            <p id="uploadStatus" class="status-msg"></p>
+          </div>
+
+          <div class="grid-two">
+            <div class="card">
+              <h2>Your Session Library</h2>
+              <div id="docSummary" class="doc-summary">Loading documents...</div>
+              <div id="docList" class="doc-list"></div>
+            </div>
+
+            <div class="card">
+              <h2>Document Details</h2>
+              <div id="docMetadataGrid" class="meta-grid">
+                <div class="meta-box"><span>File</span><strong id="metaName">—</strong></div>
+                <div class="meta-box"><span>Type</span><strong id="metaType">—</strong></div>
+                <div class="meta-box"><span>Pages</span><strong id="metaPages">—</strong></div>
+                <div class="meta-box"><span>Size</span><strong id="metaSize">—</strong></div>
+                <div class="meta-box"><span>FAISS Index</span><strong id="metaStatus">—</strong></div>
+                <div class="meta-box"><span>Chunks</span><strong id="metaChunks">—</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card preview-card">
+            <div class="card-header-row">
+              <h2>Reader Preview</h2>
+              <span id="previewFilename" class="tag">Select an uploaded PDF</span>
+            </div>
+            <div id="previewContainer" class="preview-box">
+              <div class="preview-empty">Upload and select a PDF to read it right inside your workspace.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: PDF Summarizer -->
+        <section id="section-summarizer" class="panel-section">
+          <div class="card">
+            <h2>Chapter-Wise PDF Summarizer</h2>
+            <p class="muted">Get an easy-to-read executive summary, chapter breakdowns, key concepts, and takeaways — plus a downloadable PDF.</p>
+            <div class="tool-toolbar">
+              <select id="summaryDocSelect" class="doc-select" onchange="syncDocSelection(this.value)"></select>
+              <button onclick="runSummarizer()" class="primary-btn" id="btnSummarize">Generate Summary PDF</button>
+            </div>
+            <div id="summaryStatus" class="status-msg"></div>
+          </div>
+          <div id="summaryResult" class="tool-output"></div>
+        </section>
+
+        <!-- Section 3: Notes Generator -->
+        <section id="section-notes" class="panel-section">
+          <div class="card">
+            <h2>Smart Study Notes &amp; Active Recall Cards</h2>
+            <p class="muted">Generate topic-wise bullet notes, interactive definition flashcards, formula blocks, and revision questions with revealable hints.</p>
+            <div class="tool-toolbar">
+              <select id="notesDocSelect" class="doc-select" onchange="syncDocSelection(this.value)"></select>
+              <button onclick="runNotes()" class="primary-btn" id="btnNotes">Generate Notes PDF</button>
+            </div>
+            <div id="notesStatus" class="status-msg"></div>
+          </div>
+          <div id="notesResult" class="tool-output"></div>
+        </section>
+
+        <!-- Section 4: Quiz Generator -->
+        <section id="section-quiz" class="panel-section">
+          <div class="card">
+            <h2>Practice Quiz Arena</h2>
+            <p class="muted">Test yourself with interactive MCQs, instant explanations, live score tracking, and a printable Answer Key PDF.</p>
+            <div class="tool-toolbar">
+              <select id="quizDocSelect" class="doc-select" onchange="syncDocSelection(this.value)"></select>
+              <select id="quizCount" class="compact-select">
+                <option value="5">5 Questions</option>
+                <option value="10">10 Questions</option>
+                <option value="15">15 Questions</option>
+                <option value="20" selected>20 Questions</option>
+                <option value="30">30 Questions</option>
+              </select>
+              <select id="quizDifficulty" class="compact-select">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+              <button onclick="runQuiz()" class="primary-btn" id="btnQuiz">Generate Quiz PDF</button>
+            </div>
+            <div id="quizStatus" class="status-msg"></div>
+          </div>
+          <div id="quizResult" class="tool-output"></div>
+        </section>
+      </main>
+
+      <!-- Right Panel: Study Buddy Chat -->
+      <aside class="chat-panel">
+        <div class="chat-header">
+          <div>
+            <h2>AI Study Buddy</h2>
+            <div class="chat-sub">Grounded answers + citations</div>
+          </div>
+          <span class="badge-live">Self-RAG</span>
+        </div>
+
+        <div class="prompt-chips">
+          <button class="chip-btn" onclick="askQuickPrompt('Explain the key concepts in simple terms')">Key concepts</button>
+          <button class="chip-btn" onclick="askQuickPrompt('Summarize this PDF chapter-wise')">Summarize PDF</button>
+          <button class="chip-btn" onclick="askQuickPrompt('Make short notes from this PDF')">Short notes</button>
+          <button class="chip-btn" onclick="askQuickPrompt('Generate 10 quiz questions from this PDF')">10-Q Quiz</button>
+        </div>
 
         <div id="chatBox" class="chat-box">
-          <div class="chat-message ai">
-            👋 Upload a document and start asking multiple questions.
+          <div class="chat-thread">
+            <div class="thread-item ai">
+              <div class="thread-avatar ai-av">AI</div>
+              <div class="thread-body">
+                <div class="thread-meta"><span>DocMind AI</span><span>Ready</span></div>
+                <div class="chat-message ai">👋 Hey! Upload your study material and ask me anything — answers appear in clean threaded conversations with verified citations or web fallback.</div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -36,15 +242,13 @@
           <input
             type="text"
             id="chatInput"
-            placeholder="Ask follow-up question..."
+            placeholder="Ask a doubt or request a PDF..."
           />
-          <button onclick="sendChatMessage()()" class="primary-btn">
-            Send
-          </button>
+          <button onclick="sendChatMessage()" id="btnSendChat" class="primary-btn send-btn">Send</button>
         </div>
-      </div>
+      </aside>
     </div>
 
-    <script src="/static/script_v1.js"></script>
+    <script src="/static/script_v1.js?v=8"></script>
   </body>
 </html>

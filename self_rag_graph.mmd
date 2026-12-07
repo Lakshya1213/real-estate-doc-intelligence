@@ -1,0 +1,42 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	decide_retrieval(decide_retrieval)
+	generate_direct(generate_direct)
+	retrieve(retrieve)
+	is_relevant(is_relevant)
+	generate_from_context(generate_from_context)
+	is_sup(is_sup)
+	revise_answer(revise_answer)
+	is_use(is_use)
+	rewrite_question(rewrite_question)
+	no_answer_found(no_answer_found)
+	web_scraping(web_scraping)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> decide_retrieval;
+	decide_retrieval -.-> generate_direct;
+	decide_retrieval -.-> retrieve;
+	generate_from_context --> is_sup;
+	is_relevant -.-> generate_from_context;
+	is_relevant -.-> no_answer_found;
+	is_relevant -.-> rewrite_question;
+	is_sup -. &nbsp;accept_answer&nbsp; .-> is_use;
+	is_sup -.-> no_answer_found;
+	is_sup -.-> revise_answer;
+	is_use -. &nbsp;END&nbsp; .-> __end__;
+	is_use -.-> no_answer_found;
+	is_use -.-> rewrite_question;
+	no_answer_found -. &nbsp;END&nbsp; .-> __end__;
+	no_answer_found -.-> web_scraping;
+	retrieve --> is_relevant;
+	revise_answer --> is_sup;
+	rewrite_question --> retrieve;
+	generate_direct --> __end__;
+	web_scraping --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc

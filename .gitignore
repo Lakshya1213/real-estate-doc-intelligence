@@ -5,4 +5,6 @@ __pycache__/
 
 data
 faiss_store
+generated_pdfs/
+logs/
 *.mp4
