@@ -17,8 +17,15 @@ class EmbeddingPipeline:
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
         self.device = "cpu"
-        self.model = SentenceTransformer(model_name, device=self.device)
-        print(f"[INFO] Loaded embedding model: {model_name} on {self.device}")
+        try:
+            self.model = SentenceTransformer(
+                model_name, device=self.device, local_files_only=True
+            )
+            print(f"[INFO] Loaded embedding model from local C: cache: {model_name} on {self.device}")
+        except Exception:
+            print(f"[INFO] Model not in local cache; downloading once: {model_name}...")
+            self.model = SentenceTransformer(model_name, device=self.device)
+            print(f"[INFO] Downloaded and cached embedding model: {model_name} on {self.device}")
 
     def chunk_documents(self, documents: List[Any]) -> List[Any]:
         splitter = RecursiveCharacterTextSplitter(

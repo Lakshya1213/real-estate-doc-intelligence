@@ -14,10 +14,20 @@ class FaissVectorStore:
 
         self.index = None
         self.metadata = []
-        self.embedding_model = embedding_model or SentenceTransformer(
-            "BAAI/bge-small-en-v1.5",
-            device="cpu"
-        )
+        if embedding_model is not None:
+            self.embedding_model = embedding_model
+        else:
+            try:
+                self.embedding_model = SentenceTransformer(
+                    "BAAI/bge-small-en-v1.5",
+                    device="cpu",
+                    local_files_only=True,
+                )
+            except Exception:
+                self.embedding_model = SentenceTransformer(
+                    "BAAI/bge-small-en-v1.5",
+                    device="cpu",
+                )
 
         self.index_path = os.path.join(self.persist_dir, "faiss.index")
         self.meta_path = os.path.join(self.persist_dir, "metadata.pkl")
